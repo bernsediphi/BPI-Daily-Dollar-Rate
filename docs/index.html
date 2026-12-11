@@ -6,9 +6,11 @@
 <title>Daily USD Rate</title>
 <style>
 :root{--bg:#f7f7f5;--card:#fff;--text:#1c1c1a;--muted:#6b6b66;--line:#e3e3de;
---accent:#2563eb;--up:#0f9d6b;--down:#d1342f}
+--accent:#2563eb;--up:#0f9d6b;--down:#d1342f;--warn:#b7791f;--btn-text:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--text:#ecece8;
---muted:#9a9a93;--line:#34342f;--accent:#6ea0ff;--up:#3ccf94;--down:#ff7a74}}
+--muted:#9a9a93;--line:#34342f;--accent:#6ea0ff;--up:#3ccf94;--down:#ff7a74;
+--warn:#e5b567;--btn-text:#0b1020}}
+[hidden]{display:none!important}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);
 font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -40,52 +42,96 @@ tr:last-child td{border-bottom:0}
 footer{margin-top:28px;font-size:.8rem;color:var(--muted)}
 a{color:var(--accent)}
 @media (max-width:420px){.tile .value{font-size:1.5rem}.tiles{gap:8px}}
+.scan{background:var(--card);border:1px solid var(--line);border-radius:12px;
+padding:14px 16px;margin:0 0 20px}
+.scan-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 16px;
+cursor:pointer;background:var(--accent);color:var(--btn-text)}
+button:disabled{opacity:.55;cursor:progress}
+button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button:focus-visible,summary:focus-visible,input:focus-visible,a:focus-visible{
+outline:2px solid var(--accent);outline-offset:2px}
+.status{margin-top:12px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);
+border-left-width:4px;font-size:.95rem}
+.status div{margin-top:2px;color:var(--muted)}
+.status a{display:inline-block;margin-top:4px}
+.status.busy{border-left-color:var(--accent)}
+.status.ok{border-left-color:var(--up)}
+.status.none{border-left-color:var(--warn)}
+.status.error{border-left-color:var(--down)}
+.setup{margin-top:12px;font-size:.9rem}
+.setup summary{cursor:pointer;color:var(--accent)}
+.setup ol{margin:8px 0 10px;padding-left:20px}
+.token-row{display:flex;gap:8px}
+.token-row input{flex:1;min-width:0;font:inherit;padding:9px 10px;border:1px solid var(--line);
+border-radius:10px;background:var(--bg);color:var(--text)}
+#token-forget{display:inline-block;margin-top:10px;font-size:.85rem}
 </style>
 </head>
 <body>
 <main>
-<h1>Daily USD rate</h1>
-<p class="sub">Reference rate for student fees: BPI selling rate + PHP 0.50</p>
+  <h1>Daily USD rate</h1>
+  <p class="sub">Reference rate for student fees: BPI selling rate + PHP 0.50</p>
 
-<div class="tiles">
-<div class="tile">
-<div class="label">Bank Selling</div>
-<div class="value">PHP 64.25</div>
-<div class="chg"><span class="down">&#9660; 0.10</span> <span class="muted">vs Wed, Dec 09, 2026</span></div>
-<div class="hint">What you pay BPI for USD</div>
-</div>
+  <section class="scan">
+    <div class="scan-row">
+      <button id="scan-btn" type="button">Scan BPI for a new rate</button>
+      <span class="muted">Checks BPI's forex page now</span>
+    </div>
+    <div id="scan-status" class="status" role="status" aria-live="polite" hidden></div>
+    <details id="token-setup" class="setup">
+      <summary>One-time setup: GitHub token</summary>
+      <ol>
+        <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub's new token page</a>.</li>
+        <li>Name it "BPI rate page" and choose the longest expiry offered.</li>
+        <li>Under Repository access, choose Only select repositories, then pick bernsediphi/BPI-Daily-Dollar-Rate.</li>
+        <li>Under Repository permissions, set Actions to Read and write, and Contents to Read-only.</li>
+        <li>Click Generate token, copy it, and paste it below. It stays in this browser only.</li>
+      </ol>
+      <div class="token-row">
+        <input id="token-input" type="password" autocomplete="off" placeholder="Paste token here" aria-label="GitHub token">
+        <button id="token-save" type="button" class="secondary">Save token</button>
+      </div>
+    </details>
+    <a href="#" id="token-forget" hidden>Forget the saved token on this device</a>
+  </section>
 
-<div class="tile main">
-<div class="label">Student Rate</div>
-<div class="value">PHP 64.75</div>
-<div class="chg"><span class="down">&#9660; 0.10</span> <span class="muted">vs Wed, Dec 09, 2026</span></div>
-<div class="hint">What to charge and announce to applicants</div>
-</div>
-</div>
+  <div id="live">
+  <div class="tiles">
+    <div class="tile">
+      <div class="label">Bank Selling</div>
+      <div class="value">PHP 64.40</div>
+      <div class="chg"><span class="up">&#9650; 0.15</span> <span class="muted">vs Thu, Dec 10, 2026</span></div>
+      <div class="hint">What you pay BPI for USD</div>
+    </div>
+    <div class="tile main">
+      <div class="label">Student Rate</div>
+      <div class="value">PHP 64.90</div>
+      <div class="chg"><span class="up">&#9650; 0.15</span> <span class="muted">vs Thu, Dec 10, 2026</span></div>
+      <div class="hint">What to charge and announce to applicants</div>
+    </div>
+  </div>
+  <p class="muted" style="margin:10px 2px 0">Snapshot taken Fri, Dec 11, 2026 10:00 AM (Manila time).
+    BPI rate as of 9:20 AM, December 11, 2026.</p>
 
-<p class="muted" style="margin:10px 2px 0">
-Snapshot taken Thu, Dec 10, 2026 11:55 PM (Manila time). BPI rate as of 04:17 PM, December 10, 2026.
-</p>
-
-<h2>Last 16 days</h2>
-<div class="card"><svg viewBox="0 0 640 210" role="img"
-aria-label="Line chart of the student rate, last 16 days">
-<line class="grid" x1="52" y1="14.0" x2="626" y2="14.0"/>
-<line class="grid" x1="52" y1="180.0" x2="626" y2="180.0"/>
-<text class="axis" x="46" y="18.0" text-anchor="end">64.96</text>
-<text class="axis" x="46" y="184.0" text-anchor="end">64.29</text>
-<text class="axis" x="52" y="202" text-anchor="start">2026-11-13</text>
-<text class="axis" x="626" y="202" text-anchor="end">2026-12-10</text>
-<polyline class="line" points="52.0,166.2 90.3,128.4 128.5,90.7 166.8,153.6 205.1,141.0 243.3,103.3 281.6,103.3 319.9,141.0 358.1,166.2 396.4,153.6 434.7,166.2 472.9,65.6 511.2,53.0 549.5,27.8 587.7,40.4 626.0,65.6"/>
+  <h2>Last 17 days</h2>
+  <div class="card"><svg viewBox="0 0 640 210" role="img"
+  aria-label="Line chart of the student rate, last 17 days">
+  <line class="grid" x1="52" y1="14.0" x2="626" y2="14.0"/>
+  <line class="grid" x1="52" y1="180.0" x2="626" y2="180.0"/>
+  <text class="axis" x="46" y="18.0" text-anchor="end">64.96</text>
+  <text class="axis" x="46" y="184.0" text-anchor="end">64.29</text>
+  <text class="axis" x="52" y="202" text-anchor="start">2026-11-13</text>
+  <text class="axis" x="626" y="202" text-anchor="end">2026-12-11</text>
+  <polyline class="line" points="52.0,166.2 87.9,128.4 123.8,90.7 159.6,153.6 195.5,141.0 231.4,103.3 267.2,103.3 303.1,141.0 339.0,166.2 374.9,153.6 410.8,166.2 446.6,65.6 482.5,53.0 518.4,27.8 554.2,40.4 590.1,65.6 626.0,27.8"/>
 </svg></div>
 
-<h2>History</h2>
-<div class="card">
-<table>
-<thead>
-<tr><th>Date</th><th>Bank Selling</th><th>Student Rate</th></tr>
-</thead>
-<tbody>
+  <h2>History</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>Date</th><th>Bank Selling</th><th>Student Rate</th></tr></thead>
+      <tbody>
+<tr><td>Fri, Dec 11, 2026</td><td>64.40</td><td class="rate">64.90</td></tr>
 <tr><td>Thu, Dec 10, 2026</td><td>64.25</td><td class="rate">64.75</td></tr>
 <tr><td>Wed, Dec 09, 2026</td><td>64.35</td><td class="rate">64.85</td></tr>
 <tr><td>Mon, Dec 07, 2026</td><td>64.40</td><td class="rate">64.90</td></tr>
@@ -102,14 +148,199 @@ aria-label="Line chart of the student rate, last 16 days">
 <tr><td>Tue, Nov 17, 2026</td><td>64.15</td><td class="rate">64.65</td></tr>
 <tr><td>Mon, Nov 16, 2026</td><td>64.00</td><td class="rate">64.50</td></tr>
 <tr><td>Fri, Nov 13, 2026</td><td>63.85</td><td class="rate">64.35</td></tr>
-</tbody>
-</table>
-</div>
+      </tbody>
+    </table>
+  </div>
 
-<footer>
-BPI rates are indicative and may change without notice. Source:
-<a href="https://www.bpi.com.ph/personal/bank/forex/rates">BPI foreign exchange rates</a>.
-</footer>
+  <footer>
+    BPI rates are indicative and may change without notice. Source:
+    <a href="https://www.bpi.com.ph/personal/bank/forex/rates">BPI foreign exchange rates</a>.
+  </footer>
+  </div>
 </main>
+<script>
+(function () {
+  var REPO = "bernsediphi/BPI-Daily-Dollar-Rate", WORKFLOW = "bpi-rate.yml", BRANCH = "main";
+  var MARKUP = 0.5;
+  var API = "https://api.github.com/repos/" + REPO;
+  var POLL = window.BPI_POLL_MS || 3000;
+  var $ = function (id) { return document.getElementById(id); };
+  var btn = $("scan-btn"), box = $("scan-status"), setup = $("token-setup"),
+      input = $("token-input"), saveBtn = $("token-save"), forget = $("token-forget");
+  var token = "";
+  try { token = localStorage.getItem("bpi_token") || ""; } catch (e) {}
+  forget.hidden = !token;
+
+  function setToken(v) {
+    token = v;
+    try { if (v) localStorage.setItem("bpi_token", v); else localStorage.removeItem("bpi_token"); } catch (e) {}
+    forget.hidden = !v;
+  }
+  function show(kind, title, detail, link) {
+    box.hidden = false;
+    box.className = "status " + kind;
+    box.textContent = "";
+    var t = document.createElement("strong");
+    t.textContent = title;
+    box.appendChild(t);
+    if (detail) {
+      var d = document.createElement("div");
+      d.textContent = detail;
+      box.appendChild(d);
+    }
+    if (link) {
+      var a = document.createElement("a");
+      a.href = link.href; a.textContent = link.text; a.target = "_blank"; a.rel = "noopener";
+      box.appendChild(a);
+    }
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function httpError(status) { var e = new Error("HTTP " + status); e.status = status; return e; }
+  function gh(path, opts, raw) {
+    opts = opts || {};
+    var headers = {
+      "Authorization": "Bearer " + token,
+      "Accept": raw ? "application/vnd.github.raw+json" : "application/vnd.github+json"
+    };
+    if (opts.body) headers["Content-Type"] = "application/json";
+    return fetch(API + path, { method: opts.method || "GET", headers: headers, body: opts.body, cache: "no-store" });
+  }
+  async function readFile(path) {
+    var r = await gh("/contents/" + path + "?ref=" + BRANCH + "&_=" + Date.now(), {}, true);
+    if (!r.ok) throw httpError(r.status);
+    return r.text();
+  }
+  async function latestRow() {
+    var rows = JSON.parse(await readFile("docs/rates.json"));
+    return rows.length ? rows[rows.length - 1] : null;
+  }
+  async function listRuns() {
+    var r = await gh("/actions/workflows/" + WORKFLOW + "/runs?event=workflow_dispatch&per_page=20");
+    if (!r.ok) throw httpError(r.status);
+    return (await r.json()).workflow_runs;
+  }
+  async function waitForNewRun(known) {
+    for (var i = 0; i < 25; i++) {
+      await sleep(POLL);
+      var runs = await listRuns();
+      for (var j = 0; j < runs.length; j++) if (known.indexOf(runs[j].id) < 0) return runs[j];
+    }
+    throw new Error("The scan did not start. Please try again in a minute.");
+  }
+  async function waitForFinish(id) {
+    for (var i = 0; i < 80; i++) {
+      var r = await gh("/actions/runs/" + id);
+      if (r.ok) {
+        var run = await r.json();
+        if (run.status === "completed") return run;
+      }
+      await sleep(POLL);
+    }
+    throw new Error("The scan is taking longer than expected. Check again in a few minutes.");
+  }
+  function peso(n) { return "PHP " + Number(n).toFixed(2); }
+  function student(row) {
+    return row.our_rate != null ? row.our_rate : Math.round((row.selling + MARKUP) * 100) / 100;
+  }
+  async function refreshPage() {
+    try {
+      var doc = new DOMParser().parseFromString(await readFile("docs/index.html"), "text/html");
+      var fresh = doc.getElementById("live"), cur = $("live");
+      if (fresh && cur) cur.innerHTML = fresh.innerHTML;
+    } catch (e) {}
+  }
+
+  async function scan() {
+    if (!token) {
+      setup.open = true;
+      show("error", "Add your GitHub token first",
+        "You only need to do this once on this device. Follow the steps below.");
+      input.focus();
+      return;
+    }
+    btn.disabled = true;
+    try {
+      show("busy", "Scanning BPI...", "GitHub is checking BPI's forex page. This takes about a minute.");
+      var before = await latestRow();
+      var known = (await listRuns()).map(function (r) { return r.id; });
+      var d = await gh("/actions/workflows/" + WORKFLOW + "/dispatches", {
+        method: "POST", body: JSON.stringify({ ref: BRANCH, inputs: { refresh: "false" } })
+      });
+      if (d.status !== 204) throw httpError(d.status);
+      var run = await waitForFinish((await waitForNewRun(known)).id);
+      if (run.conclusion !== "success") {
+        show("error", "The scan failed",
+          "GitHub could not finish checking BPI. BPI may be blocking the check, or its page changed.",
+          { href: run.html_url, text: "Open the run log" });
+        return;
+      }
+      var after = await latestRow();
+      var time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      if (JSON.stringify(before) === JSON.stringify(after)) {
+        show("none", "Nothing new from BPI",
+          "BPI has not posted a newer rate. The page already shows its latest one (BPI as of " +
+          (after.as_of || after.date) + "). Checked at " + time + ".");
+        return;
+      }
+      await refreshPage();
+      if (before && before.date !== after.date) {
+        show("ok", "Today's rate is in",
+          "Student Rate " + peso(student(after)) + " (BPI selling " + peso(after.selling) + "). Checked at " + time + ".");
+      } else if (before && student(before) === student(after)) {
+        show("none", "Nothing new from BPI",
+          "BPI posted a new time stamp (" + (after.as_of || after.date) + ") but the rate is the same: Student Rate " +
+          peso(student(after)) + ". Checked at " + time + ".");
+      } else {
+        show("ok", "New rate found",
+          "Student Rate " + (before ? peso(student(before)) + " to " : "") + peso(student(after)) +
+          " (BPI selling " + peso(after.selling) + "). Checked at " + time + ".");
+      }
+    } catch (e) {
+      if (e.status === 401 || e.status === 403 || e.status === 404) {
+        show("error", "GitHub did not accept your token",
+          "Make sure it can access this repository with Actions: read and write. Paste a new token below.");
+        setup.open = true;
+      } else if (e.status === 422) {
+        show("error", "The scan could not be started",
+          "Check that .github/workflows/" + WORKFLOW + " has a workflow_dispatch trigger.");
+      } else {
+        show("error", "Something went wrong", e.message || String(e));
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  btn.addEventListener("click", scan);
+  async function saveToken() {
+    var v = input.value.trim();
+    if (!v) return;
+    var old = token;
+    token = v;
+    saveBtn.disabled = true;
+    try {
+      var r = await gh("/actions/workflows/" + WORKFLOW);
+      if (!r.ok) throw httpError(r.status);
+      setToken(v);
+      input.value = "";
+      setup.open = false;
+      show("ok", "Token saved", "Now click Scan BPI for a new rate.");
+    } catch (e) {
+      token = old;
+      show("error", "That token did not work",
+        "Check you copied all of it and that it has Actions: read and write for this repository.");
+    } finally {
+      saveBtn.disabled = false;
+    }
+  }
+  saveBtn.addEventListener("click", saveToken);
+  input.addEventListener("keydown", function (e) { if (e.key === "Enter") saveToken(); });
+  forget.addEventListener("click", function (e) {
+    e.preventDefault();
+    setToken("");
+    show("none", "Token removed", "This device will ask for a token again next time.");
+  });
+})();
+</script>
 </body>
 </html>
