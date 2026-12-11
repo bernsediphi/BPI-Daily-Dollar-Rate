@@ -65,7 +65,7 @@ border-left-width:4px;font-size:.95rem}
 .token-row{display:flex;gap:8px}
 .token-row input{flex:1;min-width:0;font:inherit;padding:9px 10px;border:1px solid var(--line);
 border-radius:10px;background:var(--bg);color:var(--text)}
-#token-forget{display:inline-block;margin-top:10px;font-size:.85rem}
+#pass-forget{display:inline-block;margin-top:10px;font-size:.85rem}
 </style>
 </head>
 <body>
@@ -79,21 +79,15 @@ border-radius:10px;background:var(--bg);color:var(--text)}
       <span class="muted">Checks BPI's forex page now</span>
     </div>
     <div id="scan-status" class="status" role="status" aria-live="polite" hidden></div>
-    <details id="token-setup" class="setup">
-      <summary>One-time setup: GitHub token</summary>
-      <ol>
-        <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub's new token page</a>.</li>
-        <li>Name it "BPI rate page" and choose the longest expiry offered.</li>
-        <li>Under Repository access, choose Only select repositories, then pick bernsediphi/BPI-Daily-Dollar-Rate.</li>
-        <li>Under Repository permissions, set Actions to Read and write, and Contents to Read-only.</li>
-        <li>Click Generate token, copy it, and paste it below. It stays in this browser only.</li>
-      </ol>
+    <details id="pass-setup" class="setup" hidden>
+      <summary>Team passcode needed</summary>
+      <p class="muted">Ask the page admin for the passcode. You only enter it once on this device.</p>
       <div class="token-row">
-        <input id="token-input" type="password" autocomplete="off" placeholder="Paste token here" aria-label="GitHub token">
-        <button id="token-save" type="button" class="secondary">Save token</button>
+        <input id="pass-input" type="password" autocomplete="off" placeholder="Passcode" aria-label="Team passcode">
+        <button id="pass-save" type="button" class="secondary">Save</button>
       </div>
     </details>
-    <a href="#" id="token-forget" hidden>Forget the saved token on this device</a>
+    <a href="#" id="pass-forget" hidden>Forget the saved passcode on this device</a>
   </section>
 
   <div id="live">
@@ -160,20 +154,19 @@ border-radius:10px;background:var(--bg);color:var(--text)}
 </main>
 <script>
 (function () {
-  var REPO = "bernsediphi/BPI-Daily-Dollar-Rate", WORKFLOW = "bpi-rate.yml", BRANCH = "main";
+  var API_URL = "https://bpi-daily-dollar-rate.berns-ediphi.workers.dev";
   var MARKUP = 0.5;
-  var API = "https://api.github.com/repos/" + REPO;
   var POLL = window.BPI_POLL_MS || 3000;
   var $ = function (id) { return document.getElementById(id); };
-  var btn = $("scan-btn"), box = $("scan-status"), setup = $("token-setup"),
-      input = $("token-input"), saveBtn = $("token-save"), forget = $("token-forget");
-  var token = "";
-  try { token = localStorage.getItem("bpi_token") || ""; } catch (e) {}
-  forget.hidden = !token;
+  var btn = $("scan-btn"), box = $("scan-status"), passBox = $("pass-setup"),
+      input = $("pass-input"), saveBtn = $("pass-save"), forget = $("pass-forget");
+  var passcode = "";
+  try { passcode = localStorage.getItem("bpi_passcode") || ""; } catch (e) {}
+  forget.hidden = !passcode;
 
-  function setToken(v) {
-    token = v;
-    try { if (v) localStorage.setItem("bpi_token", v); else localStorage.removeItem("bpi_token"); } catch (e) {}
+  function setPasscode(v) {
+    passcode = v;
+    try { if (v) localStorage.setItem("bpi_passcode", v); else localStorage.removeItem("bpi_passcode"); } catch (e) {}
     forget.hidden = !v;
   }
   function show(kind, title, detail, link) {
@@ -195,86 +188,76 @@ border-radius:10px;background:var(--bg);color:var(--text)}
     }
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  function httpError(status) { var e = new Error("HTTP " + status); e.status = status; return e; }
-  function gh(path, opts, raw) {
-    opts = opts || {};
-    var headers = {
-      "Authorization": "Bearer " + token,
-      "Accept": raw ? "application/vnd.github.raw+json" : "application/vnd.github+json"
-    };
-    if (opts.body) headers["Content-Type"] = "application/json";
-    return fetch(API + path, { method: opts.method || "GET", headers: headers, body: opts.body, cache: "no-store" });
-  }
-  async function readFile(path) {
-    var r = await gh("/contents/" + path + "?ref=" + BRANCH + "&_=" + Date.now(), {}, true);
-    if (!r.ok) throw httpError(r.status);
-    return r.text();
-  }
-  async function latestRow() {
-    var rows = JSON.parse(await readFile("docs/rates.json"));
-    return rows.length ? rows[rows.length - 1] : null;
-  }
-  async function listRuns() {
-    var r = await gh("/actions/workflows/" + WORKFLOW + "/runs?event=workflow_dispatch&per_page=20");
-    if (!r.ok) throw httpError(r.status);
-    return (await r.json()).workflow_runs;
-  }
-  async function waitForNewRun(known) {
-    for (var i = 0; i < 25; i++) {
-      await sleep(POLL);
-      var runs = await listRuns();
-      for (var j = 0; j < runs.length; j++) if (known.indexOf(runs[j].id) < 0) return runs[j];
+  async function call(body) {
+    var r = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign({ passcode: passcode }, body)),
+      cache: "no-store"
+    });
+    var data = {};
+    try { data = await r.json(); } catch (e) {}
+    if (!r.ok) {
+      var err = new Error(data.error || ("HTTP " + r.status));
+      err.code = data.error || "";
+      throw err;
     }
-    throw new Error("The scan did not start. Please try again in a minute.");
-  }
-  async function waitForFinish(id) {
-    for (var i = 0; i < 80; i++) {
-      var r = await gh("/actions/runs/" + id);
-      if (r.ok) {
-        var run = await r.json();
-        if (run.status === "completed") return run;
-      }
-      await sleep(POLL);
-    }
-    throw new Error("The scan is taking longer than expected. Check again in a few minutes.");
+    return data;
   }
   function peso(n) { return "PHP " + Number(n).toFixed(2); }
   function student(row) {
     return row.our_rate != null ? row.our_rate : Math.round((row.selling + MARKUP) * 100) / 100;
   }
-  async function refreshPage() {
+  function applyPage(text) {
     try {
-      var doc = new DOMParser().parseFromString(await readFile("docs/index.html"), "text/html");
+      var doc = new DOMParser().parseFromString(text, "text/html");
       var fresh = doc.getElementById("live"), cur = $("live");
       if (fresh && cur) cur.innerHTML = fresh.innerHTML;
     } catch (e) {}
   }
+  function askPasscode(rejected) {
+    passBox.hidden = false;
+    passBox.open = true;
+    input.focus();
+    show("error", rejected ? "That passcode was not accepted" : "Enter the team passcode",
+      "Ask the page admin for it. You only need to enter it once on this device.");
+  }
 
   async function scan() {
-    if (!token) {
-      setup.open = true;
-      show("error", "Add your GitHub token first",
-        "You only need to do this once on this device. Follow the steps below.");
-      input.focus();
+    if (!API_URL) {
+      show("error", "Scanning is not set up yet",
+        "The page admin needs to add the scan service address (SCAN_API_URL) to update_rate.py.");
       return;
     }
     btn.disabled = true;
     try {
-      show("busy", "Scanning BPI...", "GitHub is checking BPI's forex page. This takes about a minute.");
-      var before = await latestRow();
-      var known = (await listRuns()).map(function (r) { return r.id; });
-      var d = await gh("/actions/workflows/" + WORKFLOW + "/dispatches", {
-        method: "POST", body: JSON.stringify({ ref: BRANCH, inputs: { refresh: "false" } })
-      });
-      if (d.status !== 204) throw httpError(d.status);
-      var run = await waitForFinish((await waitForNewRun(known)).id);
-      if (run.conclusion !== "success") {
-        show("error", "The scan failed",
-          "GitHub could not finish checking BPI. BPI may be blocking the check, or its page changed.",
-          { href: run.html_url, text: "Open the run log" });
+      show("busy", "Scanning BPI...", "Checking BPI's forex page. This takes about a minute.");
+      var start = await call({ action: "scan" });
+      if (start.joined) {
+        show("busy", "Scanning BPI...", "Someone just started a scan. Waiting for it to finish.");
+      }
+      var runId = start.runId || 0, waiting = 0, done = null;
+      for (var i = 0; i < 90 && !done; i++) {
+        await sleep(POLL);
+        var s = await call({ action: "status", known: start.known || [], runId: runId || undefined });
+        if (s.runId) runId = s.runId;
+        if (s.state === "waiting" && ++waiting > 25) {
+          throw new Error("The scan did not start. Please try again in a minute.");
+        }
+        if (s.state === "done") done = s;
+      }
+      if (!done) throw new Error("The scan is taking longer than expected. Check again in a few minutes.");
+      if (done.conclusion === "cancelled") {
+        show("none", "That scan was replaced", "Another scan took over. Click the button again in a moment.");
         return;
       }
-      var after = await latestRow();
+      if (done.conclusion !== "success") {
+        show("error", "The scan failed",
+          "The check could not finish. BPI may be blocking it, or its page changed.",
+          done.run_url ? { href: done.run_url, text: "Open the run log" } : null);
+        return;
+      }
+      var before = start.before, after = done.after;
       var time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       if (JSON.stringify(before) === JSON.stringify(after)) {
         show("none", "Nothing new from BPI",
@@ -282,7 +265,7 @@ border-radius:10px;background:var(--bg);color:var(--text)}
           (after.as_of || after.date) + "). Checked at " + time + ".");
         return;
       }
-      await refreshPage();
+      applyPage(done.page);
       if (before && before.date !== after.date) {
         show("ok", "Today's rate is in",
           "Student Rate " + peso(student(after)) + " (BPI selling " + peso(after.selling) + "). Checked at " + time + ".");
@@ -296,13 +279,17 @@ border-radius:10px;background:var(--bg);color:var(--text)}
           " (BPI selling " + peso(after.selling) + "). Checked at " + time + ".");
       }
     } catch (e) {
-      if (e.status === 401 || e.status === 403 || e.status === 404) {
-        show("error", "GitHub did not accept your token",
-          "Make sure it can access this repository with Actions: read and write. Paste a new token below.");
-        setup.open = true;
-      } else if (e.status === 422) {
-        show("error", "The scan could not be started",
-          "Check that .github/workflows/" + WORKFLOW + " has a workflow_dispatch trigger.");
+      if (e.code === "passcode") {
+        askPasscode(!!passcode);
+      } else if (e.code === "github_auth") {
+        show("error", "The scan service lost access to GitHub",
+          "Its GitHub token has probably expired. Ask the page admin to renew it.");
+      } else if (e.code === "github") {
+        show("error", "GitHub did not respond properly", "Please try again in a minute.");
+      } else if (e.code === "not_configured" || e.code === "origin") {
+        show("error", "The scan service is not set up correctly", "Ask the page admin to check its settings.");
+      } else if (e instanceof TypeError) {
+        show("error", "Could not reach the scan service", "Check your connection and try again.");
       } else {
         show("error", "Something went wrong", e.message || String(e));
       }
@@ -312,33 +299,33 @@ border-radius:10px;background:var(--bg);color:var(--text)}
   }
 
   btn.addEventListener("click", scan);
-  async function saveToken() {
+  async function savePasscode() {
     var v = input.value.trim();
     if (!v) return;
-    var old = token;
-    token = v;
+    var old = passcode;
+    passcode = v;
     saveBtn.disabled = true;
     try {
-      var r = await gh("/actions/workflows/" + WORKFLOW);
-      if (!r.ok) throw httpError(r.status);
-      setToken(v);
+      await call({ action: "ping" });
+      setPasscode(v);
       input.value = "";
-      setup.open = false;
-      show("ok", "Token saved", "Now click Scan BPI for a new rate.");
+      passBox.open = false;
+      passBox.hidden = true;
+      show("ok", "Passcode saved", "Now click Scan BPI for a new rate.");
     } catch (e) {
-      token = old;
-      show("error", "That token did not work",
-        "Check you copied all of it and that it has Actions: read and write for this repository.");
+      passcode = old;
+      if (e.code === "passcode") askPasscode(true);
+      else show("error", "Could not check the passcode", "Please try again in a moment.");
     } finally {
       saveBtn.disabled = false;
     }
   }
-  saveBtn.addEventListener("click", saveToken);
-  input.addEventListener("keydown", function (e) { if (e.key === "Enter") saveToken(); });
+  saveBtn.addEventListener("click", savePasscode);
+  input.addEventListener("keydown", function (e) { if (e.key === "Enter") savePasscode(); });
   forget.addEventListener("click", function (e) {
     e.preventDefault();
-    setToken("");
-    show("none", "Token removed", "This device will ask for a token again next time.");
+    setPasscode("");
+    show("none", "Passcode removed", "This device will ask for it again next time.");
   });
 })();
 </script>
