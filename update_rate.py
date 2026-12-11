@@ -36,7 +36,7 @@ MARKUP = 0.50
 # Paste it between the quotes after you deploy the Worker, for example
 # "https://bpi-scan.your-name.workers.dev". While it is empty, the page's scan
 # button says that scanning is not set up yet.
-SCAN_API_URL = "https://bpi-daily-dollar-rate.berns-ediphi.workers.dev/"
+SCAN_API_URL = "https://bpi-daily-dollar-rate.berns-ediphi.workers.dev"
 
 BPI_URL = "https://www.bpi.com.ph/personal/bank/forex/rates"
 TZ = ZoneInfo("Asia/Manila")
