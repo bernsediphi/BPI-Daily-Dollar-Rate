@@ -163,11 +163,11 @@
   },
   {
     "date": "2026-12-16",
-    "as_of": "4:19 PM, December 15, 2026",
-    "buying": 63.75,
-    "selling": 64.25,
+    "as_of": "4:24 PM, December 16, 2026",
+    "buying": 63.7,
+    "selling": 64.2,
     "markup": 0.5,
-    "our_rate": 64.75,
-    "checked": "2026-12-16T04:50:54+08:00"
+    "our_rate": 64.7,
+    "checked": "2026-12-16T20:49:43+08:00"
   }
 ]
